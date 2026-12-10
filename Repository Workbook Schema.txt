@@ -1,0 +1,256 @@
+REPOSITORY WORKBOOK SCHEMA
+
+This guide describes the workbook columns read by the Macro Builder.
+
+GENERAL RULES
+
+- Column headers are case-insensitive.
+- Required headers must occur exactly once.
+- Optional headers may be omitted, but may occur only once.
+- Paired columns must be supplied together. On each row, paired values must
+  either both be filled or both be blank.
+
+
+WORKSHEETS
+
+CASE_<ID>
+  One worksheet per case. The ID after CASE_ must start with a letter and
+  contain only letters, numbers, and underscores. Case IDs must be unique.
+
+  CASE_NAME (required)
+    Display name shown in the case selector.
+
+  CASE_STAGED (required)
+    TRUE or FALSE. Must be on the same metadata row as CASE_NAME.
+    TRUE enables stages and requires at least one stage.
+
+  PARTNER_HIDE_IF_TRUE (optional)
+    Put a QUESTION_ID below this header to hide the Partner subject and body
+    when that question is explicitly TRUE. The question must be YESNO,
+    SELECTION, or EXSELECTION. If blank, Partner outputs are unaffected.
+
+  TRANSCO_HIDE_IF_TRUE (optional)
+    Put a QUESTION_ID below this header to hide the Transco subject and body
+    when that question is explicitly TRUE. The question must be YESNO,
+    SELECTION, or EXSELECTION. If blank, Transco outputs are unaffected.
+
+  These optional columns may be on the same metadata row as CASE_NAME and
+  CASE_STAGED, or appended to the right of the SNIPPET_ columns on the
+  snippets header row (after SNIPPET_CONDITION_MODE, if present). When they
+  are on the snippets header row, enter each QUESTION_ID in only one cell
+  below its header and leave the remaining cells in that column blank.
+  If the controlling question is unanswered, hidden, or belongs to another
+  stage, its outputs remain visible; only an explicit TRUE hides them.
+
+PARTNERS
+  PARTNER_NAME (required)
+    List at least one partner name below the header. Names must be unique,
+    ignoring case.
+
+HUBS
+  All hub headers must be on the same row. At least one valid hub is required.
+
+  HUB_TYPE (required)
+    Internal hub type, such as AIRPORT, PORT, or STATION. AIRPORT enables
+    airport-specific flight-number and IATA behavior. Other types use the
+    Pick-up time label.
+
+  HUB_TEXT (required)
+    Label displayed in the hub selector.
+
+  HUB_BUFFER or HUB_BUFFER TIME (required; use exactly one header)
+    TRUE or FALSE. FALSE means no buffer is applied. TRUE means buffer-time
+    handling is required.
+
+  HUB_IATA (required header; row value optional)
+    IATA code used for airport buffer lookup. A supplied code must be unique.
+    If blank, HUB_LOCAL and HUB_INTER must also be blank.
+
+  HUB_LOCAL (required header; row value conditional)
+    Whole-number local/Schengen buffer minutes. Required with HUB_INTER when
+    HUB_IATA is supplied.
+
+  HUB_INTER (required header; row value conditional)
+    Whole-number international buffer minutes. Required with HUB_LOCAL when
+    HUB_IATA is supplied.
+
+  Hub rows may be grouped by HUB_TYPE. On continuation rows, HUB_TYPE,
+  HUB_TEXT, or HUB_BUFFER may be left blank to inherit the current group's
+  values. HUB_TEXT and HUB_BUFFER must remain consistent within a type.
+  Buffer-minute values must be non-negative whole numbers.
+
+
+STAGES (CASE_STAGED=TRUE)
+
+  Stage ID header:
+    CASE_STAGE_ID or STAGE_ID (use exactly one)
+
+  Stage label header:
+    CASE_STAGE_TEXT or STAGE_TEXT (use exactly one)
+
+  The two headers must be on the same row. Each stage row must contain both
+  an ID and label. Stage IDs must be unique. At least one stage is required
+  when CASE_STAGED is TRUE.
+
+
+QUESTIONS TABLE (on CASE_<ID> sheets)
+
+  If a questions table is present, all required headers must be present
+  exactly once on the same header row.
+
+  QUESTION_ID (required)
+    Unique question key. May contain an optional stage prefix and/or a
+    PARTNER_ or TRANSCO_ section prefix. The remaining ID uses letters,
+    numbers, and underscores.
+
+  QUESTION_TYPE (required)
+    One of YESNO, INPUT, SELECTION, EXSELECTION, or TEXT.
+
+  QUESTION_TEXT (required)
+    Non-empty prompt or display text.
+
+  QUESTION_JERARCHY (required)
+    Non-negative whole number controlling display order. Unique across all
+    sections within a stage. A child question must have a higher value than
+    its parent. The expected header spelling is QUESTION_JERARCHY.
+
+  QUESTION_PARENT_ID (optional)
+    Direct parent question ID. Must be paired with QUESTION_PARENT_VALUE.
+
+  QUESTION_PARENT_VALUE (optional)
+    TRUE or FALSE. The question is shown when its parent is visible and has
+    this value. Parent and child must belong to the same stage, unless the
+    parent is stage-independent. Parent types may be YESNO, SELECTION,
+    EXSELECTION, or TEXT. For a TEXT parent, use FALSE.
+
+  SELECTION_ID (conditional)
+    Required for SELECTION and EXSELECTION. Must be blank for other types.
+    Identifies a selection group.
+
+  CONDITION_GROUP (optional)
+    Groups questions together to calculate a Boolean condition. Must be
+    paired with CONDITION_QUESTION_EV.
+
+  CONDITION_QUESTION_EV (optional)
+    TRUE or FALSE: the expected answer for this question when evaluating its
+    CONDITION_GROUP. The exact header uses EV, not VALUE.
+    Group members must use YESNO, SELECTION, or EXSELECTION types.
+    A group is TRUE when all member answers match their expected values,
+    FALSE when an answer does not match, and unresolved while answers are
+    unavailable.
+
+  QUESTION_CONDITION_GROUP (optional)
+    Shows this question only when the named condition group has the value
+    specified by QUESTION_CONDITION_VALUE.
+
+  QUESTION_CONDITION_VALUE (optional)
+    TRUE or FALSE. Must be paired with QUESTION_CONDITION_GROUP. The group
+    must exist and apply to the question's stage.
+
+QUESTION_TYPE VALUES
+
+  YESNO
+    A Yes checkbox. Checked means TRUE; unchecked means FALSE.
+
+  INPUT
+    A free-text input. Its answer can be inserted into snippet text using
+    {{QUESTION_ID}}.
+
+  SELECTION
+    Checkbox options. At least one option in the selection group must be
+    selected. Multiple options can be selected.
+
+  EXSELECTION
+    Mutually exclusive checkbox options among EXSELECTION questions with the
+    same SELECTION_ID and stage. At least one option in the group must be
+    selected.
+
+  TEXT
+    Display-only text; it has no answer control.
+
+QUESTION CONDITIONS
+
+  QUESTION_PARENT_ID / QUESTION_PARENT_VALUE is a direct parent-answer rule.
+  CONDITION_GROUP / CONDITION_QUESTION_EV defines a group result based on
+  multiple questions' answers.
+  QUESTION_CONDITION_GROUP / QUESTION_CONDITION_VALUE uses that result to
+  control question visibility. These mechanisms are separate and may be used
+  together where valid.
+
+
+SNIPPETS TABLE (on CASE_<ID> sheets)
+
+  If a snippets table is present, its required headers must be present exactly
+  once on the same header row.
+
+  SNIPPET_ID (required)
+    Unique ID that routes a snippet to a subject, email body, or resolution.
+    Patterns:
+
+      [STAGE_ID_]PARTNER_SUBJECT_SUFFIX
+      [STAGE_ID_]PARTNER_BODY_SUFFIX
+      [STAGE_ID_]TRANSCO_SUBJECT_SUFFIX
+      [STAGE_ID_]TRANSCO_BODY_SUFFIX
+      [STAGE_ID_]RESOLUTION_RESBOX_SUFFIX
+
+    The stage prefix is optional; when used, it must match a stage ID.
+    Suffixes use letters, numbers, and underscores.
+
+  SNIPPET_TEXT (required)
+    Non-empty text. Supports placeholders and, in email bodies, rich-text
+    formatting described below. Resolution snippets are assembled in order
+    on one line, separated by a space.
+
+  SNIPPET_ORDER (required)
+    Non-negative whole number controlling assembly order. Two snippets with
+    the same order cannot both be active for the same output.
+
+  SNIPPET_PARENT_ID (optional)
+    Direct parent question ID. Must be paired with SNIPPET_PARENT_VALUE.
+    Parent type must be YESNO, SELECTION, or EXSELECTION.
+
+  SNIPPET_PARENT_VALUE (optional)
+    TRUE or FALSE. The snippet is included only when the parent question's
+    answer matches this value.
+
+  SNIPPET_CONDITION_GROUP (optional)
+    Condition group controlling snippet inclusion. Must be paired with
+    SNIPPET_CONDITION_VALUE.
+
+  SNIPPET_CONDITION_VALUE (optional)
+    Used with MATCH; must be TRUE or FALSE.
+
+  SNIPPET_CONDITION_MODE (conditional)
+    MATCH: include only when the group equals SNIPPET_CONDITION_VALUE.
+    NOT_TRUE: include whenever the group is not TRUE; leave
+    SNIPPET_CONDITION_VALUE blank.
+    If using snippet conditions, provide the group, value, and mode columns.
+
+  Parent and condition-group rules can be combined; all specified rules must
+  pass for a snippet to be included.
+
+SNIPPET PLACEHOLDERS
+
+  {{AGENT NAME}}
+  {{JOURNEY CODE}}
+  {{REFERENCE NUMBER}}
+  {{FLIGHT NUMBER}}
+  {{ARRIVAL AT HUB}}
+  {{BT END}}
+  {{FWT END}}
+  {{QUESTION_ID}} for an INPUT question
+
+  Placeholder names are case-insensitive. Missing or unsupported placeholders
+  show an error and clear the generated outputs. {{ARRIVAL AT GATE}} and
+  {{FLIGHT ARRIVAL}} are not supported.
+
+SNIPPET FORMATTING
+
+  Email bodies:
+    *bold* or **bold**
+    _italic_
+    - top-level bullet
+    -- first nested bullet
+    --- second nested bullet
+
+  Subjects and the Resolution box are plain text.

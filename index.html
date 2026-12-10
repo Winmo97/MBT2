@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f4f6f8">
+    <title>Macro builder tool 2.0</title>
+    <link rel="stylesheet" href="Interface/UI.css">
+    <script src="Interface/Builder.js" defer></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="page-header">
+        <div class="page-heading">
+          <h1>Macro builder tool 2.0</h1>
+          <label class="visually-hidden" for="agent-name">Agent name</label>
+          <div class="agent-name-row">
+            <input
+              class="agent-name-input"
+              id="agent-name"
+              type="text"
+              placeholder="Agent name"
+              autocomplete="name"
+            >
+            <button class="new-case-button" id="new-case-button" type="button">
+              New case
+            </button>
+          </div>
+        </div>
+        <div class="header-actions">
+          <div class="file-picker" id="repository-picker">
+            <input
+              class="file-input"
+              id="repository-file"
+              type="file"
+              accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            >
+            <label class="file-picker-button" for="repository-file">Upload repository</label>
+          </div>
+          <button
+            class="theme-toggle"
+            id="theme-toggle"
+            type="button"
+            aria-label="Switch to dark mode"
+            aria-pressed="false"
+          >
+            Dark mode
+          </button>
+        </div>
+      </header>
+
+      <main class="builder-workspace">
+        <section class="case-details" aria-label="Case details">
+          <div class="form-field case-selector">
+            <label for="case-selection">Case</label>
+            <select id="case-selection" required disabled>
+              <option value="" selected disabled>Choose a case</option>
+            </select>
+          </div>
+          <div class="journey-details">
+            <div class="form-field">
+              <label class="visually-hidden" for="journey-code">Journey code</label>
+              <input id="journey-code" type="text" placeholder="Journey code" autocomplete="off">
+            </div>
+            <div class="form-field">
+              <label class="visually-hidden" for="reference-number">Reference number</label>
+              <input id="reference-number" type="text" placeholder="Reference number" autocomplete="off">
+            </div>
+          </div>
+          <div class="form-field">
+            <label class="visually-hidden" for="partner-selection">Partner</label>
+            <select id="partner-selection" required>
+              <option value="" selected disabled>Choose a Partner</option>
+            </select>
+          </div>
+        </section>
+
+        <section class="workflow-section" aria-label="Macro workflow">
+          <div class="workflow-sidebar">
+            <section class="workflow-panel">
+              <h2>Workflow</h2>
+              <p class="workflow-status" id="workflow-status" role="status" aria-live="polite"></p>
+              <div class="workflow-case-field" id="stage-field" hidden>
+                <label class="tns-workflow-label" for="stage-selection">Stage</label>
+                <select class="tns-workflow-select" id="stage-selection" required>
+                  <option value="" selected disabled>Choose a stage</option>
+                </select>
+              </div>
+              <div class="stage-questions" id="stage-questions"></div>
+            </section>
+
+            <section class="time-calculator-panel" aria-labelledby="time-calculator-heading">
+              <h2 id="time-calculator-heading">Time calculator</h2>
+              <div class="time-calculator">
+                <div class="time-calculator-inputs">
+                  <div class="time-calculator-field hub-selection-field">
+                    <select
+                      class="time-calculator-control"
+                      id="hub-selection"
+                      aria-label="Hub"
+                      disabled
+                    >
+                      <option value="" selected disabled>Hub</option>
+                    </select>
+                  </div>
+                </div>
+                <div
+                  class="time-calculator-details"
+                  id="time-calculator-details"
+                  hidden
+                >
+                  <div class="time-calculator-inputs">
+                    <div
+                      class="time-calculator-identifier-fields"
+                      id="time-calculator-identifier-fields"
+                      hidden
+                    >
+                      <div class="time-calculator-airport-field" id="flight-number-field" hidden>
+                        <input
+                          class="time-calculator-control"
+                          id="flight-number"
+                          type="text"
+                          placeholder="Flight number"
+                          aria-label="Flight number"
+                          autocomplete="off"
+                        >
+                      </div>
+                      <div class="time-calculator-iata-field" id="iata-code-field" hidden>
+                        <div class="iata-code-entry">
+                          <input
+                            class="time-calculator-control"
+                            id="iata-code-input"
+                            type="text"
+                            placeholder="IATA code"
+                            aria-label="IATA code"
+                            maxlength="3"
+                            minlength="3"
+                            pattern="[A-Z]{3}"
+                            autocomplete="off"
+                            autocapitalize="characters"
+                            spellcheck="false"
+                          >
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <p
+                    class="hub-buffer-status"
+                    id="hub-buffer-status"
+                    role="status"
+                    aria-live="polite"
+                    hidden
+                  >
+                    <span id="hub-buffer-status-text"></span>
+                    <span
+                      class="hub-buffer-status-icon"
+                      id="hub-buffer-status-icon"
+                      aria-hidden="true"
+                      hidden
+                    ></span>
+                  </p>
+                  <fieldset
+                    class="airport-buffer-fieldset"
+                    id="airport-buffer-fieldset"
+                    aria-label="Airport buffer type"
+                    hidden
+                  >
+                    <div class="airport-buffer-options">
+                      <label class="airport-buffer-option">
+                        <input
+                          type="radio"
+                          name="airport-buffer-type"
+                          value="LOCAL"
+                        >
+                        <span>Local/Schengen</span>
+                      </label>
+                      <label class="airport-buffer-option">
+                        <input
+                          type="radio"
+                          name="airport-buffer-type"
+                          value="INTERNATIONAL"
+                        >
+                        <span>International</span>
+                      </label>
+                    </div>
+                  </fieldset>
+                  <div class="time-calculator-inputs time-calculator-calculation">
+                    <fieldset class="time-calculator-fieldset">
+                      <legend id="time-input-label">Flight arrival</legend>
+                      <div class="time-input-pair">
+                        <input
+                          class="time-calculator-input"
+                          id="flight-arrival-hour"
+                          type="text"
+                          inputmode="numeric"
+                          maxlength="2"
+                          placeholder="HH"
+                          aria-label="Flight arrival hour"
+                        >
+                        <span>:</span>
+                        <input
+                          class="time-calculator-input"
+                          id="flight-arrival-minute"
+                          type="text"
+                          inputmode="numeric"
+                          maxlength="2"
+                          placeholder="MM"
+                          aria-label="Flight arrival minute"
+                        >
+                      </div>
+                    </fieldset>
+                    <div class="time-calculator-field" id="manual-buffer-field">
+                      <label for="applicable-buffer">Applicable buffer</label>
+                      <div class="buffer-input">
+                        <input
+                          class="time-calculator-input"
+                          id="applicable-buffer"
+                          type="text"
+                          inputmode="numeric"
+                          placeholder="MM"
+                          aria-label="Applicable buffer in minutes"
+                        >
+                      </div>
+                    </div>
+                  </div>
+                  <div class="time-calculator-results" aria-live="polite">
+                    <p>Journey start time: <output id="journey-start-time">--:--</output></p>
+                    <p>FWT expired time: <output id="fwt-expired-time">--:--</output></p>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <section class="templates-panel" aria-labelledby="templates-heading">
+            <h2 class="templates-heading" id="templates-heading">Message templates</h2>
+
+            <div class="template-field">
+              <div class="template-title-row">
+                <h3>Partner subject</h3>
+                <label class="visually-hidden" for="partner-language">Partner language</label>
+                <select class="template-language" id="partner-language" aria-label="Partner language" required>
+                  <option value="" selected disabled>LANG</option>
+                </select>
+              </div>
+              <div class="copyable-field">
+                <input class="template-subject" id="partner-subject" type="text" placeholder="No subject required so far" readonly>
+                <button class="copy-button" type="button" data-copy-target="partner-subject" aria-label="Partner subject">
+                  <svg class="copy-icon" viewBox="0 0 16 16" aria-hidden="true">
+                    <rect x="5" y="5" width="9" height="10" rx="1"></rect>
+                    <path d="M11 5V3a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h2"></path>
+                  </svg>
+                  <svg class="copied-icon" viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="m3 8 3 3 7-7"></path>
+                  </svg>
+                </button>
+              </div>
+              <div class="copyable-field template-copy-field">
+                <div
+                  class="template-box template-box-rich"
+                  id="partner-template"
+                  role="textbox"
+                  aria-label="Partner message"
+                  aria-readonly="true"
+                  data-placeholder="No email generated so far"
+                ></div>
+                <button class="copy-button" type="button" data-copy-target="partner-template" aria-label="Partner message">
+                  <svg class="copy-icon" viewBox="0 0 16 16" aria-hidden="true">
+                    <rect x="5" y="5" width="9" height="10" rx="1"></rect>
+                    <path d="M11 5V3a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h2"></path>
+                  </svg>
+                  <svg class="copied-icon" viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="m3 8 3 3 7-7"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="template-field">
+              <div class="template-title-row">
+                <h3>Transco subject</h3>
+                <label class="visually-hidden" for="transco-language">Transco language</label>
+                <select class="template-language" id="transco-language" aria-label="Transco language" required>
+                  <option value="" selected disabled>LANG</option>
+                </select>
+              </div>
+              <div class="copyable-field">
+                <input class="template-subject" id="transco-subject" type="text" placeholder="No subject required so far" readonly>
+                <button class="copy-button" type="button" data-copy-target="transco-subject" aria-label="Transco subject">
+                  <svg class="copy-icon" viewBox="0 0 16 16" aria-hidden="true">
+                    <rect x="5" y="5" width="9" height="10" rx="1"></rect>
+                    <path d="M11 5V3a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h2"></path>
+                  </svg>
+                  <svg class="copied-icon" viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="m3 8 3 3 7-7"></path>
+                  </svg>
+                </button>
+              </div>
+              <div class="copyable-field template-copy-field">
+                <div
+                  class="template-box template-box-rich"
+                  id="transco-template"
+                  role="textbox"
+                  aria-label="Transco message"
+                  aria-readonly="true"
+                  data-placeholder="No email generated so far"
+                ></div>
+                <button class="copy-button" type="button" data-copy-target="transco-template" aria-label="Transco message">
+                  <svg class="copy-icon" viewBox="0 0 16 16" aria-hidden="true">
+                    <rect x="5" y="5" width="9" height="10" rx="1"></rect>
+                    <path d="M11 5V3a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h2"></path>
+                  </svg>
+                  <svg class="copied-icon" viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="m3 8 3 3 7-7"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <p class="copy-status" id="copy-status" aria-live="polite"></p>
+            <div class="form-field resolution-field">
+              <label for="resolution">Resolution</label>
+              <textarea id="resolution" placeholder="No resolution applicable so far" readonly></textarea>
+            </div>
+          </section>
+
+        </section>
+      </main>
+    </div>
+  </body>
+</html>
