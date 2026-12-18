@@ -1560,6 +1560,10 @@ body {
   outline-offset: 2px;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 @media (max-width: 600px) {
   .app-shell {
     width: min(100% - 32px, 1120px);
@@ -1614,6 +1618,7 @@ body {
     grid-column: 1;
     grid-row: auto;
   }
+
 }
 
 @media (max-width: 480px) {

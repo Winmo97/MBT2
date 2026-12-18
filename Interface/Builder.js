@@ -54,6 +54,7 @@ let loadedHubs = [];
 let repositoryLoadError = "";
 const questionAnswers = new Map();
 const templatePlainText = new WeakMap();
+let loadedPartners = [];
 
 function setTheme(theme, persist = false) {
   const isDark = theme === "dark";
@@ -138,13 +139,17 @@ if (["http:", "https:"].includes(window.location.protocol)) {
 
 caseSelection.addEventListener("change", () => {
   updateStageField();
+  renderStageQuestions();
   renderTemplates();
 });
 stageSelection.addEventListener("change", () => {
   renderStageQuestions();
   renderTemplates();
 });
-partnerSelection.addEventListener("change", renderTemplates);
+partnerSelection.addEventListener("change", () => {
+  renderStageQuestions();
+  renderTemplates();
+});
 newCaseButton.addEventListener("click", resetBuilder);
 hubSelection.addEventListener("change", () => {
   iataCodeInput.value = "";
@@ -245,6 +250,7 @@ async function loadRepository(file) {
     const repository = await readRepository(file);
     loadedCases = repository.cases;
     loadedHubs = repository.hubs;
+    loadedPartners = repository.partners;
     setCaseOptions(repository.cases);
     setPartnerOptions(repository.partners);
     setHubOptions(repository.hubs);
@@ -259,6 +265,7 @@ async function loadRepository(file) {
     stageField.hidden = true;
     stageQuestions.replaceChildren();
     caseSelection.disabled = true;
+    loadedPartners = [];
     setRepositoryStatus("invalid");
     repositoryLoadError = error.message;
     workflowStatus.textContent = repositoryLoadError;
@@ -295,7 +302,9 @@ function setPartnerOptions(partners) {
   placeholder.disabled = true;
   partnerSelection.replaceChildren(
     placeholder,
-    ...partners.map((name) => new Option(name, name)),
+    ...partners.map(
+      ({ id, name }) => new Option(name, id || name.toUpperCase()),
+    ),
   );
   partnerSelection.value = "";
 }
@@ -522,6 +531,7 @@ function renderStageQuestions() {
   }
 
   const stageId = selectedCase.staged ? stageSelection.value.toUpperCase() : "";
+  const partnerId = partnerSelection.value.trim().toUpperCase();
   const questions = selectedCase.questions.filter(
     ({ stageId: questionStageId }) =>
       !selectedCase.staged || !questionStageId || questionStageId === stageId,
@@ -537,6 +547,7 @@ function renderStageQuestions() {
       selectedCase,
       questions,
       conditionGroupValues,
+      partnerId,
     );
     questionElements = result.elements;
     if (!result.answersChanged) {
@@ -559,6 +570,7 @@ function buildStageQuestionElements(
   selectedCase,
   questions,
   conditionGroupValues,
+  partnerId,
 ) {
   const questionElements = [];
   const visibleQuestionIds = new Set();
@@ -580,7 +592,9 @@ function buildStageQuestionElements(
         question.stageId,
         question.visibilityConditionGroup,
       ) === question.visibilityConditionValue;
-    if (!parentMatches || !groupMatches) {
+    const partnerMatches =
+      !question.partnerId || question.partnerId === partnerId;
+    if (!parentMatches || !groupMatches || !partnerMatches) {
       if (questionAnswers.delete(answerKey)) {
         answersChanged = true;
       }
@@ -846,6 +860,13 @@ function renderTemplates() {
     selectedCase.transcoHideIfTrue,
   );
   const activeSnippets = snippets.filter((snippet) => {
+    if (
+      snippet.partnerId &&
+      snippet.partnerId !== partnerSelection.value.trim().toUpperCase()
+    ) {
+      return false;
+    }
+
     if (
       (snippet.recipient === "PARTNER" && hidePartnerOutputs) ||
       (snippet.recipient === "TRANSCO" && hideTranscoOutputs)
@@ -1237,10 +1258,13 @@ async function readRepository(file) {
   const partnersXml = parseXml(
     await readZipText(entries, partnersSheet.path),
   );
-  const partners = readPartnerNames(
+  const partners = readPartners(
     partnersXml,
     sharedStrings,
     partnersSheet.name,
+  );
+  const partnerIds = new Set(
+    partners.map(({ id }) => id).filter(Boolean),
   );
 
   const hubsSheet = sheets.find(({ name }) => name.toUpperCase() === "HUBS");
@@ -1268,6 +1292,7 @@ async function readRepository(file) {
       worksheetXml,
       sharedStrings,
       sheet.name,
+      partnerIds,
     );
     ids.add(id);
     cases.push({ id, ...caseData });
@@ -1276,7 +1301,12 @@ async function readRepository(file) {
   return { cases, partners, hubs };
 }
 
-function readCaseDefinition(worksheetXml, sharedStrings, sheetName) {
+function readCaseDefinition(
+  worksheetXml,
+  sharedStrings,
+  sheetName,
+  partnerIds,
+) {
   const rows = [
     ...worksheetXml.getElementsByTagNameNS("*", "sheetData")[0]?.getElementsByTagNameNS("*", "row") ||
       [],
@@ -1344,7 +1374,13 @@ function readCaseDefinition(worksheetXml, sharedStrings, sheetName) {
       ).toUpperCase()
     : "";
   const stages = staged ? readStages(rows, sharedStrings, sheetName) : [];
-  const questions = readQuestions(rows, sharedStrings, sheetName, stages);
+  const questions = readQuestions(
+    rows,
+    sharedStrings,
+    sheetName,
+    stages,
+    partnerIds,
+  );
   validateHideIfTrueQuestion(
     partnerHideIfTrue,
     "PARTNER_HIDE_IF_TRUE",
@@ -1364,6 +1400,7 @@ function readCaseDefinition(worksheetXml, sharedStrings, sheetName) {
     staged,
     stages,
     questions,
+    partnerIds,
   );
 
   return {
@@ -1395,21 +1432,67 @@ function validateHideIfTrueQuestion(questionId, header, questions, sheetName) {
   }
 }
 
-function readPartnerNames(worksheetXml, sharedStrings, sheetName) {
+function readPartners(worksheetXml, sharedStrings, sheetName) {
   const rows = [
     ...worksheetXml.getElementsByTagNameNS("*", "sheetData")[0]?.getElementsByTagNameNS("*", "row") ||
       [],
   ];
-  const header = findUniqueHeader(rows, sharedStrings, "PARTNER_NAME", sheetName);
-  const names = readColumnValues(rows, header, sharedStrings);
-  if (names.length === 0) {
+  const nameHeader = findUniqueHeader(
+    rows,
+    sharedStrings,
+    "PARTNER_NAME",
+    sheetName,
+  );
+  const idHeader = findOptionalUniqueHeader(
+    rows,
+    sharedStrings,
+    "PARTNER_ID",
+    sheetName,
+  );
+  if (idHeader && idHeader.row !== nameHeader.row) {
     throw new Error(
-      `Worksheet "${sheetName}" must contain at least one partner name below PARTNER_NAME.`,
+      `Worksheet "${sheetName}" must place PARTNER_NAME and PARTNER_ID in the same header row.`,
+    );
+  }
+
+  const partnersByRow = new Map();
+  for (const row of rows) {
+    for (const cell of row.getElementsByTagNameNS("*", "c")) {
+      const reference = cell.getAttribute("r");
+      const rowIndex = rowIndexFromReference(reference);
+      if (rowIndex <= nameHeader.row) {
+        continue;
+      }
+
+      const column = columnIndexFromReference(reference);
+      if (column !== nameHeader.column && column !== idHeader?.column) {
+        continue;
+      }
+
+      const partner = partnersByRow.get(rowIndex) || {};
+      const value = readCellValue(cell, sharedStrings).trim();
+      if (column === nameHeader.column) {
+        partner.name = value;
+      } else {
+        partner.id = value.toUpperCase();
+      }
+      partnersByRow.set(rowIndex, partner);
+    }
+  }
+
+  const partners = [...partnersByRow]
+    .sort(([left], [right]) => left - right)
+    .map(([, partner]) => partner)
+    .filter(({ name, id }) => name || id);
+  if (partners.length === 0 || partners.some(({ name }) => !name)) {
+    throw new Error(
+      `Worksheet "${sheetName}" must contain a partner name for each row below PARTNER_NAME.`,
     );
   }
 
   const seenNames = new Set();
-  for (const name of names) {
+  const seenIds = new Set();
+  for (const { name, id } of partners) {
     const normalizedName = name.toLocaleLowerCase();
     if (seenNames.has(normalizedName)) {
       throw new Error(
@@ -1417,9 +1500,22 @@ function readPartnerNames(worksheetXml, sharedStrings, sheetName) {
       );
     }
     seenNames.add(normalizedName);
+    if (id) {
+      if (!/^[A-Z][A-Z0-9_]*$/.test(id)) {
+        throw new Error(
+          `Partner ID "${id}" on the "${sheetName}" worksheet must start with a letter and contain only letters, numbers, and underscores.`,
+        );
+      }
+      if (seenIds.has(id)) {
+        throw new Error(
+          `Partner ID "${id}" appears more than once on the "${sheetName}" worksheet.`,
+        );
+      }
+      seenIds.add(id);
+    }
   }
 
-  return names;
+  return partners;
 }
 
 function readHubs(worksheetXml, sharedStrings, sheetName) {
@@ -1734,7 +1830,13 @@ function readStages(rows, sharedStrings, sheetName) {
   return stages;
 }
 
-function readQuestions(rows, sharedStrings, sheetName, stageOptions) {
+function readQuestions(
+  rows,
+  sharedStrings,
+  sheetName,
+  stageOptions,
+  partnerIds,
+) {
   const requiredHeaders = [
     "QUESTION_ID",
     "QUESTION_TYPE",
@@ -1749,6 +1851,7 @@ function readQuestions(rows, sharedStrings, sheetName, stageOptions) {
     "CONDITION_QUESTION_EV",
     "QUESTION_CONDITION_GROUP",
     "QUESTION_CONDITION_VALUE",
+    "QUESTION_PARTNER_ID",
   ];
   const allHeaders = [...requiredHeaders, ...optionalHeaders];
   const headers = new Map(
@@ -1896,6 +1999,7 @@ function readQuestions(rows, sharedStrings, sheetName, stageOptions) {
     const visibilityConditionValueText = (
       row.QUESTION_CONDITION_VALUE || ""
     ).toUpperCase();
+    const partnerId = (row.QUESTION_PARTNER_ID || "").trim().toUpperCase();
     if (
       Boolean(visibilityConditionGroup) !==
       Boolean(visibilityConditionValueText)
@@ -1912,15 +2016,31 @@ function readQuestions(rows, sharedStrings, sheetName, stageOptions) {
         `Question "${row.QUESTION_ID}" must set QUESTION_CONDITION_VALUE to TRUE or FALSE.`,
       );
     }
+    if (partnerId && !partnerIds.has(partnerId)) {
+      throw new Error(
+        `Question "${row.QUESTION_ID}" references unknown PARTNER_ID "${partnerId}" in QUESTION_PARTNER_ID.`,
+      );
+    }
 
     const [id, type, text, hierarchyText] = values;
     const normalizedId = id.toUpperCase();
-    const { stageId, section } = parseQuestionId(
+    const {
+      stageId,
+      section,
+      partnerId: idPartnerId,
+    } = parseQuestionId(
       normalizedId,
       sheetName,
       stageOptions,
       stageOptions.length > 0,
+      partnerIds,
     );
+    if (idPartnerId && partnerId && idPartnerId !== partnerId) {
+      throw new Error(
+        `Question "${id}" contains PARTNER_ID "${idPartnerId}" in its ID, which conflicts with QUESTION_PARTNER_ID "${partnerId}".`,
+      );
+    }
+    const effectivePartnerId = idPartnerId || partnerId;
     if (ids.has(normalizedId)) {
       throw new Error(
         `Question ID "${id}" appears more than once on the "${sheetName}" worksheet.`,
@@ -1997,6 +2117,7 @@ function readQuestions(rows, sharedStrings, sheetName, stageOptions) {
             : visibilityConditionValueText === "FALSE"
               ? false
               : null,
+      partnerId: effectivePartnerId || null,
     });
   }
 
@@ -2088,7 +2209,13 @@ function readQuestions(rows, sharedStrings, sheetName, stageOptions) {
   );
 }
 
-function parseQuestionId(id, sheetName, stageOptions, staged) {
+function parseQuestionId(
+  id,
+  sheetName,
+  stageOptions,
+  staged,
+  partnerIds,
+) {
   let remainder = id;
   let stageId = null;
   if (staged) {
@@ -2109,13 +2236,50 @@ function parseQuestionId(id, sheetName, stageOptions, staged) {
       break;
     }
   }
+  const partnerMatch = findPartnerIdInTokens(
+    remainder.split("_"),
+    partnerIds,
+    `Question "${id}"`,
+    sheetName,
+  );
   if (!/^[A-Z0-9]+(?:_[A-Z0-9]+)*$/.test(remainder)) {
     throw new Error(
       `Question ID "${id}" on worksheet "${sheetName}" has an invalid stage or section parser.`,
     );
   }
 
-  return { stageId, section };
+  return { stageId, section, partnerId: partnerMatch?.id || null };
+}
+
+function findPartnerIdInTokens(tokens, partnerIds, entity, sheetName) {
+  const sortedPartnerIds = [...partnerIds].sort(
+    (left, right) =>
+      right.split("_").length - left.split("_").length ||
+      right.length - left.length,
+  );
+  const matches = [];
+  for (let index = 0; index < tokens.length; index += 1) {
+    const partnerId = sortedPartnerIds.find((candidate) => {
+      const partnerTokens = candidate.split("_");
+      return partnerTokens.every(
+        (token, offset) => tokens[index + offset] === token,
+      );
+    });
+    if (!partnerId) {
+      continue;
+    }
+
+    const end = index + partnerId.split("_").length - 1;
+    matches.push({ id: partnerId, start: index, end });
+    index = end;
+  }
+
+  if (matches.length > 1) {
+    throw new Error(
+      `${entity} on worksheet "${sheetName}" may contain only one PARTNER_ID; found ${matches.map(({ id }) => `"${id}"`).join(", ")}.`,
+    );
+  }
+  return matches[0] || null;
 }
 
 function readSnippets(
@@ -2125,6 +2289,7 @@ function readSnippets(
   staged,
   stageOptions,
   questions,
+  partnerIds,
 ) {
   const requiredHeaders = [
     "SNIPPET_ID",
@@ -2268,11 +2433,12 @@ function readSnippets(
       );
     }
 
-    const { stageId, recipient, template } = parseSnippetId(
+    const { stageId, recipient, template, partnerId } = parseSnippetId(
       id,
       sheetName,
       stageOptions,
       staged,
+      partnerIds,
     );
 
     const order = Number(orderText);
@@ -2397,13 +2563,20 @@ function readSnippets(
           : conditionValueText === "FALSE"
             ? false
             : null,
+      partnerId,
     });
   }
 
   return snippets;
 }
 
-function parseSnippetId(id, sheetName, stageOptions, staged) {
+function parseSnippetId(
+  id,
+  sheetName,
+  stageOptions,
+  staged,
+  partnerIds,
+) {
   let normalizedId = id.toUpperCase();
   let stageId = null;
   if (staged) {
@@ -2421,7 +2594,19 @@ function parseSnippetId(id, sheetName, stageOptions, staged) {
   const tokens = normalizedId.split("_");
   const recipient = tokens[0];
   const templateToken = tokens[1];
-  const suffix = tokens.slice(2).join("_");
+  const suffixTokens = tokens.slice(2);
+  const partnerMatch = findPartnerIdInTokens(
+    suffixTokens,
+    partnerIds,
+    `SNIPPET_ID "${id}"`,
+    sheetName,
+  );
+  const suffix = suffixTokens
+    .filter(
+      (_, index) =>
+        !partnerMatch || index < partnerMatch.start || index > partnerMatch.end,
+    )
+    .join("_");
   const template =
     templateToken === "RESBOX" ? "RESOLUTION" : templateToken;
   if (
@@ -2437,7 +2622,12 @@ function parseSnippetId(id, sheetName, stageOptions, staged) {
     );
   }
 
-  return { stageId, recipient, template };
+  return {
+    stageId,
+    recipient,
+    template,
+    partnerId: partnerMatch?.id || null,
+  };
 }
 
 function readColumnValues(rows, header, sharedStrings) {
