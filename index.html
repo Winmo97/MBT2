@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f4f6f8">
-    <title>Macro builder tool 2.0</title>
+    <title>Response HUB</title>
     <link rel="stylesheet" href="Interface/UI.css">
     <script src="Interface/Builder.js" defer></script>
   </head>
@@ -12,7 +12,7 @@
     <div class="app-shell">
       <header class="page-header">
         <div class="page-heading">
-          <h1>Macro builder tool 2.0</h1>
+          <h1>Response HUB</h1>
           <label class="visually-hidden" for="agent-name">Agent name</label>
           <div class="agent-name-row">
             <input
@@ -49,7 +49,7 @@
         </div>
       </header>
 
-      <main class="builder-workspace">
+      <main class="builder-workspace" id="builder-page">
         <section class="case-details" aria-label="Case details">
           <div class="form-field case-selector">
             <label for="case-selection">Case</label>
@@ -320,12 +320,24 @@
             <p class="copy-status" id="copy-status" aria-live="polite"></p>
             <div class="form-field resolution-field">
               <label for="resolution">Resolution</label>
-              <textarea id="resolution" placeholder="No resolution applicable so far" readonly></textarea>
+              <div class="copyable-field">
+                <textarea id="resolution" placeholder="No resolution applicable so far" readonly></textarea>
+                <button class="copy-button" type="button" data-copy-target="resolution" aria-label="Resolution">
+                  <svg class="copy-icon" viewBox="0 0 16 16" aria-hidden="true">
+                    <rect x="5" y="5" width="9" height="10" rx="1"></rect>
+                    <path d="M11 5V3a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h2"></path>
+                  </svg>
+                  <svg class="copied-icon" viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="m3 8 3 3 7-7"></path>
+                  </svg>
+                </button>
+              </div>
             </div>
           </section>
 
         </section>
       </main>
+
     </div>
   </body>
 </html>
